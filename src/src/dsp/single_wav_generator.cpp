@@ -5,6 +5,7 @@
 #include <complex>
 #include <cstddef>
 #include <cstdint>
+#include <iostream>
 #include <optional>
 #include <random>
 #include <stdexcept>
@@ -13,6 +14,7 @@
 #include "dr_wav.h"
 #include "dsp/cycle_extractor.h"
 #include "dsp/fft_resampler.h"
+#include "dsp/path_utf8.h"
 #include "dsp/post_effects.h"
 #include "dsp/spectral_modifier.h"
 #include "dsp/stft.h"
@@ -49,19 +51,27 @@ bool SingleWavGenerator::Generate(const std::filesystem::path& input_audio_path,
                                   const GenerateOptions& options,
                                   const ProgressCallback& on_progress) const {
     auto loaded = LoadWav(input_audio_path, /*normalize=*/true);
-    if (!loaded.has_value() || loaded->samples.empty()) {
+    if (!loaded.has_value()) {
+        return false;  // LoadWav has reported why
+    }
+    if (loaded->samples.empty()) {
+        std::cerr << PathToUtf8(input_audio_path) << " contains no audio\n";
         return false;
     }
 
     std::error_code ec;
     std::filesystem::create_directories(output_directory, ec);
     if (ec) {
+        std::cerr << "Cannot create " << PathToUtf8(output_directory) << ": " << ec.message()
+                  << "\n";
         return false;
     }
 
     Stft stft(kStftFftSize, kStftHopSize);
     const auto bins = stft.Analyze(loaded->samples);
     if (bins.empty()) {
+        std::cerr << PathToUtf8(input_audio_path) << " is too short: " << loaded->samples.size()
+                  << " samples, needs at least " << kStftFftSize << "\n";
         return false;
     }
     const auto magnitude = Magnitude(bins);
@@ -70,6 +80,8 @@ bool SingleWavGenerator::Generate(const std::filesystem::path& input_audio_path,
     const auto selected_frames =
         SelectSourceFrames(magnitude, options.frame_selection, kCellsPerSide);
     if (selected_frames.size() != kCellsPerSide) {
+        std::cerr << "Could only select " << selected_frames.size() << " of " << kCellsPerSide
+                  << " source frames from " << PathToUtf8(input_audio_path) << "\n";
         return false;
     }
 

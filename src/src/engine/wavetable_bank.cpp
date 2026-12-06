@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <iostream>
 
+#include "dsp/path_utf8.h"
 #include "engine/wav_loader.h"
 
 namespace fim::engine {
@@ -28,12 +29,13 @@ std::unique_ptr<WavetableBank> WavetableBank::Load(const std::filesystem::path& 
 
         auto page_samples = LoadWavMono(page_path);
         if (!page_samples.has_value()) {
-            std::cerr << "WavetableBank::Load: failed to read " << page_path << "\n";
+            std::cerr << "WavetableBank::Load: failed to read " << fim::dsp::PathToUtf8(page_path)
+                      << "\n";
             return nullptr;
         }
         if (page_samples->size() != kSamplesPerPage) {
-            std::cerr << "WavetableBank::Load: " << page_path << " has " << page_samples->size()
-                      << " samples; expected " << kSamplesPerPage << "\n";
+            std::cerr << "WavetableBank::Load: " << fim::dsp::PathToUtf8(page_path) << " has "
+                      << page_samples->size() << " samples; expected " << kSamplesPerPage << "\n";
             return nullptr;
         }
 

@@ -1,10 +1,13 @@
 #include <QApplication>
 #include <QColor>
+#include <QDir>
 #include <QFile>
 #include <QFontDatabase>
 #include <QPalette>
+#include <QSysInfo>
 #include <QTextStream>
 
+#include "app/log.h"
 #include "ui/main_window.h"
 
 namespace {
@@ -68,6 +71,17 @@ int main(int argc, char** argv) {
     app.setOrganizationName("Ferry Island Modular");
     app.setApplicationName("Harbor");
     app.setApplicationVersion(HARBOR_VERSION);
+
+    // Diagnostics go to a log file users can send us: the Windows build has no
+    // console, so stderr is otherwise lost. AppLocalDataLocation depends on
+    // the organization and application names set above.
+    constexpr qint64 kMaxLogBytes = 1024 * 1024;
+    fim::app::LogFile log(QDir(fim::app::DefaultLogDirectory()).filePath("harbor.log"),
+                          kMaxLogBytes);
+    fim::app::LogCapture log_capture(&log);
+    qInfo("Harbor %s starting on %s (%s), Qt %s", HARBOR_VERSION,
+          qPrintable(QSysInfo::prettyProductName()), qPrintable(QSysInfo::currentCpuArchitecture()),
+          qVersion());
 
     RegisterBundledFonts();
     ApplyDarkPalette(app);

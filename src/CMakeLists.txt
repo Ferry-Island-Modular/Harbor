@@ -222,6 +222,7 @@ qt_add_executable(fim-config-tool
     src/app/main.cpp
     src/app/settings.cpp
     src/app/path_conversion.cpp
+    src/app/log.cpp
     src/app/services/generate_service_base.cpp
     src/app/services/serum_wav_service.cpp
     src/app/services/three_wav_service.cpp

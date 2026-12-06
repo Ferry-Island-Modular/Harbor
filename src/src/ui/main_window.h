@@ -37,6 +37,7 @@ private slots:
     void OnTargetHardwareChanged();
     void OnShowHelp();
     void OnShowAbout();
+    void OnOpenLogFolder();
 
 private:
     void BuildMenuBar();

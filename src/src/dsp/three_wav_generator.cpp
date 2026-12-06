@@ -6,6 +6,7 @@
 #include <complex>
 #include <cstddef>
 #include <cstdint>
+#include <iostream>
 #include <numbers>
 #include <optional>
 #include <random>
@@ -13,6 +14,7 @@
 #include <vector>
 
 #include "dr_wav.h"
+#include "dsp/path_utf8.h"
 #include "dsp/post_effects.h"
 #include "dsp/real_fft.h"
 #include "dsp/resample.h"
@@ -143,7 +145,11 @@ bool ThreeWavGenerator::Generate(const std::array<std::filesystem::path, 3>& inp
     std::array<std::vector<float>, 3> resampled_audio;
     for (std::size_t i = 0; i < 3; ++i) {
         auto loaded = LoadWav(input_paths[i], /*normalize=*/true);
-        if (!loaded.has_value() || loaded->samples.empty()) {
+        if (!loaded.has_value()) {
+            return false;  // LoadWav has reported why
+        }
+        if (loaded->samples.empty()) {
+            std::cerr << PathToUtf8(input_paths[i]) << " contains no audio\n";
             return false;
         }
         if (loaded->sample_rate == kOutputSampleRate) {
@@ -152,6 +158,8 @@ bool ThreeWavGenerator::Generate(const std::array<std::filesystem::path, 3>& inp
             resampled_audio[i] =
                 ResampleTo(loaded->samples, loaded->sample_rate, kOutputSampleRate);
             if (resampled_audio[i].empty()) {
+                std::cerr << "Cannot resample " << PathToUtf8(input_paths[i]) << " from "
+                          << loaded->sample_rate << " Hz\n";
                 return false;
             }
         }
@@ -161,6 +169,8 @@ bool ThreeWavGenerator::Generate(const std::array<std::filesystem::path, 3>& inp
     std::error_code ec;
     std::filesystem::create_directories(output_directory, ec);
     if (ec) {
+        std::cerr << "Cannot create " << PathToUtf8(output_directory) << ": " << ec.message()
+                  << "\n";
         return false;
     }
 
@@ -172,7 +182,9 @@ bool ThreeWavGenerator::Generate(const std::array<std::filesystem::path, 3>& inp
     for (std::size_t i = 0; i < 3; ++i) {
         const auto frames = stft.Analyze(resampled_audio[i]);
         if (frames.empty()) {
-            // File is shorter than one STFT window.
+            std::cerr << PathToUtf8(input_paths[i])
+                      << " is too short: " << resampled_audio[i].size() << " samples at "
+                      << kOutputSampleRate << " Hz, needs at least one analysis window\n";
             return false;
         }
         file_avg_magnitudes[i] = TimeAverageMagnitude(frames);

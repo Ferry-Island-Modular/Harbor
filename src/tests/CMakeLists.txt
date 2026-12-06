@@ -20,6 +20,9 @@ add_executable(fim-tests
     dsp_resample_test.cpp
     app_export_writer_test.cpp
     unicode_paths_test.cpp
+    app_log_test.cpp
+    app_generate_service_test.cpp
+    dsp_generator_diagnostics_test.cpp
     ../src/engine/single_header_impls.cpp
     ../src/engine/wav_loader.cpp
     ../src/engine/wavetable_bank.cpp
@@ -27,11 +30,13 @@ add_executable(fim-tests
     ../src/engine/realtime_audio_engine.cpp
     ../src/app/settings.cpp
     ../src/app/path_conversion.cpp
+    ../src/app/log.cpp
     ../src/dsp/window.cpp
     ../src/dsp/wav_loader.cpp
     ../src/dsp/wav_file.cpp
     ../src/dsp/resample.cpp
     ../src/app/services/export_writer.cpp
+    ../src/app/services/generate_service_base.cpp
     ../src/dsp/real_fft.cpp
     ../src/dsp/stft.cpp
     ../src/dsp/fft_resampler.cpp
@@ -60,8 +65,8 @@ target_link_libraries(fim-tests PRIVATE
     SampleRate::samplerate
 )
 
-# Disable Qt AUTOMOC for the test target — it has no Q_OBJECTs.
-set_target_properties(fim-tests PROPERTIES AUTOMOC OFF AUTORCC OFF AUTOUIC OFF)
+# AUTOMOC is needed for GenerateServiceBase, the one Q_OBJECT under test.
+set_target_properties(fim-tests PROPERTIES AUTOMOC ON AUTORCC OFF AUTOUIC OFF)
 
 include(Catch)
 catch_discover_tests(fim-tests)
