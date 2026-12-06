@@ -12,6 +12,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include "app/path_conversion.h"
 #include "app/services/export_writer.h"
 #include "app/services/generate_service_base.h"
 #include "app/settings.h"
@@ -56,7 +57,10 @@ void ModeScreenBase::FinishInit() {
             &ModeScreenBase::OnGenerationFinished);
     connect(service, &fim::app::GenerateServiceBase::generationFailed, this,
             [this](const QString& error) {
-                QMessageBox::warning(this, "Generation failed", error);
+                QMessageBox::warning(this, "Generation failed",
+                                     error +
+                                         "\n\nMore detail is in Harbor's log file "
+                                         "(Help > Open Log Folder).");
                 SetState(current_file_.isEmpty() ? State::kEmpty : State::kFileSet);
             });
 
@@ -88,7 +92,7 @@ void ModeScreenBase::SetState(State state) {
             break;
         case State::kDonePreviewAvailable:
             stack_->setCurrentIndex(done_preview_page_index_);
-            engine_->LoadBank(OutputDirForPreview().toStdString());
+            engine_->LoadBank(fim::app::PathFromQString(OutputDirForPreview()));
             break;
     }
 }

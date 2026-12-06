@@ -5,6 +5,7 @@
 #include <cstddef>
 
 #include "dr_wav.h"
+#include "dsp/wav_file.h"
 
 namespace fim::dsp {
 
@@ -12,8 +13,7 @@ std::optional<LoadedAudio> LoadWav(const std::filesystem::path& path, bool norma
     unsigned int channels = 0;
     unsigned int sample_rate = 0;
     drwav_uint64 total_frames = 0;
-    float* raw = drwav_open_file_and_read_pcm_frames_f32(path.string().c_str(), &channels,
-                                                         &sample_rate, &total_frames, nullptr);
+    float* raw = ReadWavFileF32(path, &channels, &sample_rate, &total_frames);
     if (raw == nullptr) {
         return std::nullopt;
     }

@@ -2,10 +2,14 @@
 
 #include <QAction>
 #include <QActionGroup>
+#include <QDesktopServices>
+#include <QDir>
 #include <QFileDialog>
 #include <QMenuBar>
 #include <QStackedWidget>
+#include <QUrl>
 
+#include "app/log.h"
 #include "engine/realtime_audio_engine.h"
 #include "ui/any_wav_screen.h"
 #include "ui/dialogs/about_dialog.h"
@@ -113,6 +117,7 @@ void MainWindow::BuildMenuBar() {
 
     auto* help_menu = menuBar()->addMenu("&Help");
     help_menu->addAction("Harbor Help…", this, &MainWindow::OnShowHelp);
+    help_menu->addAction("Open Log Folder", this, &MainWindow::OnOpenLogFolder);
     help_menu->addSeparator();
     help_menu->addAction("About Harbor…", this, &MainWindow::OnShowAbout);
 }
@@ -151,6 +156,12 @@ void MainWindow::OnShowHelp() {
 void MainWindow::OnShowAbout() {
     AboutDialog dialog(this);
     dialog.exec();
+}
+
+void MainWindow::OnOpenLogFolder() {
+    const QString dir = fim::app::DefaultLogDirectory();
+    QDir().mkpath(dir);
+    QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
 }
 
 }  // namespace fim::ui

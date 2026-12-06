@@ -3,6 +3,7 @@
 #include <array>
 #include <filesystem>
 
+#include "app/path_conversion.h"
 #include "dsp/three_wav_generator.h"
 
 namespace fim::app {
@@ -39,7 +40,7 @@ void ThreeWavService::SetZMode(fim::dsp::ThreeWavZMode mode) {
 GenerateServiceBase::GenerationTask ThreeWavService::CreateGenerationTask() const {
     std::array<std::filesystem::path, 3> input_paths;
     for (std::size_t i = 0; i < 3; ++i) {
-        input_paths[i] = std::filesystem::path(files_[i].toStdString());
+        input_paths[i] = PathFromQString(files_[i]);
     }
     const auto options = options_;
     return [input_paths, options](const std::filesystem::path& /*input*/,

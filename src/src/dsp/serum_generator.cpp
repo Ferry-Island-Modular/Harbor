@@ -5,13 +5,16 @@
 #include <complex>
 #include <cstddef>
 #include <cstdint>
+#include <iostream>
 #include <stdexcept>
 #include <vector>
 
 #include "dr_wav.h"
+#include "dsp/path_utf8.h"
 #include "dsp/post_effects.h"
 #include "dsp/serum_loader.h"
 #include "dsp/serum_morpher.h"
+#include "dsp/wav_file.h"
 
 namespace fim::dsp {
 
@@ -45,13 +48,15 @@ bool SerumGenerator::Generate(const std::filesystem::path& input_audio_path,
     // Step 1: load and split the Serum WAV into N × 2048 frames.
     auto loaded = SerumLoader::Load(input_audio_path);
     if (!loaded.has_value() || loaded->frames.empty()) {
-        return false;
+        return false;  // SerumLoader has reported why
     }
 
     // Step 2: ensure output directory exists.
     std::error_code ec;
     std::filesystem::create_directories(output_directory, ec);
     if (ec) {
+        std::cerr << "Cannot create " << PathToUtf8(output_directory) << ": " << ec.message()
+                  << "\n";
         return false;
     }
 
@@ -172,7 +177,7 @@ bool SerumGenerator::WritePageToWav(const std::filesystem::path& path,
     format.bitsPerSample = 16;
 
     drwav wav;
-    if (!drwav_init_file_write(&wav, path.string().c_str(), &format, nullptr)) {
+    if (!fim::dsp::OpenWavForWrite(&wav, path, format)) {
         return false;
     }
 

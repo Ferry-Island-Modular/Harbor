@@ -1,12 +1,13 @@
 #include "engine/wav_loader.h"
 
 #include "dr_wav.h"
+#include "dsp/wav_file.h"
 
 namespace fim::engine {
 
-std::optional<std::vector<float>> LoadWavMono(const std::string& path) {
+std::optional<std::vector<float>> LoadWavMono(const std::filesystem::path& path) {
     drwav wav;
-    if (!drwav_init_file(&wav, path.c_str(), nullptr)) {
+    if (!fim::dsp::OpenWavForRead(&wav, path)) {
         return std::nullopt;
     }
 
