@@ -70,3 +70,34 @@ set_target_properties(fim-tests PROPERTIES AUTOMOC ON AUTORCC OFF AUTOUIC OFF)
 
 include(Catch)
 catch_discover_tests(fim-tests)
+
+# Widget-level tests. These need a QApplication and the compiled style sheet,
+# so they live in their own executable with its own main().
+add_executable(fim-ui-tests
+    ui/ui_test_main.cpp
+    ui/message_box_test.cpp
+    ../src/ui/theme.cpp
+)
+
+target_include_directories(fim-ui-tests PRIVATE
+    ../src
+)
+
+target_link_libraries(fim-ui-tests PRIVATE
+    Catch2::Catch2
+    Qt6::Widgets
+)
+
+qt_add_resources(fim-ui-tests "ui_test_styles"
+    PREFIX "/"
+    BASE   "${CMAKE_BINARY_DIR}/generated"
+    FILES  "${QSS_OUTPUT}"
+)
+qt_add_resources(fim-ui-tests "ui_test_fonts"
+    PREFIX "/fonts"
+    BASE   "${CMAKE_SOURCE_DIR}/resources/fonts"
+    FILES  "${CMAKE_SOURCE_DIR}/resources/fonts/InterVariable.ttf"
+)
+add_dependencies(fim-ui-tests transpile_qss)
+
+catch_discover_tests(fim-ui-tests)

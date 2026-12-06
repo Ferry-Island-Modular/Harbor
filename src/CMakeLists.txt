@@ -251,6 +251,7 @@ qt_add_executable(fim-config-tool
     src/engine/wavetable_voice.cpp
     src/engine/realtime_audio_engine.cpp
     src/ui/main_window.cpp
+    src/ui/theme.cpp
     src/ui/launcher_screen.cpp
     src/ui/mode_screen_base.cpp
     src/ui/any_wav_screen.cpp
