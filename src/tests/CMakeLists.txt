@@ -19,14 +19,17 @@ add_executable(fim-tests
     dsp_serum_morpher_test.cpp
     dsp_resample_test.cpp
     app_export_writer_test.cpp
+    unicode_paths_test.cpp
     ../src/engine/single_header_impls.cpp
     ../src/engine/wav_loader.cpp
     ../src/engine/wavetable_bank.cpp
     ../src/engine/wavetable_voice.cpp
     ../src/engine/realtime_audio_engine.cpp
     ../src/app/settings.cpp
+    ../src/app/path_conversion.cpp
     ../src/dsp/window.cpp
     ../src/dsp/wav_loader.cpp
+    ../src/dsp/wav_file.cpp
     ../src/dsp/resample.cpp
     ../src/app/services/export_writer.cpp
     ../src/dsp/real_fft.cpp

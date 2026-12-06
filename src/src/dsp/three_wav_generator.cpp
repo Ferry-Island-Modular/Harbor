@@ -17,6 +17,7 @@
 #include "dsp/real_fft.h"
 #include "dsp/resample.h"
 #include "dsp/stft.h"
+#include "dsp/wav_file.h"
 #include "dsp/wav_loader.h"
 
 namespace fim::dsp {
@@ -275,7 +276,7 @@ bool ThreeWavGenerator::WritePageToWav(const std::filesystem::path& path,
     format.bitsPerSample = 16;
 
     drwav wav;
-    if (!drwav_init_file_write(&wav, path.string().c_str(), &format, nullptr)) {
+    if (!fim::dsp::OpenWavForWrite(&wav, path, format)) {
         return false;
     }
 

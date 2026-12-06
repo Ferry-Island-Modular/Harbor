@@ -7,7 +7,7 @@
 
 namespace fim::engine {
 
-std::unique_ptr<WavetableBank> WavetableBank::Load(const std::string& bank_directory) {
+std::unique_ptr<WavetableBank> WavetableBank::Load(const std::filesystem::path& bank_directory) {
     namespace fs = std::filesystem;
     fs::path dir(bank_directory);
     if (!fs::exists(dir) || !fs::is_directory(dir)) {
@@ -26,7 +26,7 @@ std::unique_ptr<WavetableBank> WavetableBank::Load(const std::string& bank_direc
     for (size_t z = 0; z < kNumWavesZ; ++z) {
         const fs::path page_path = dir / (std::to_string(z + 1) + ".wav");
 
-        auto page_samples = LoadWavMono(page_path.string());
+        auto page_samples = LoadWavMono(page_path);
         if (!page_samples.has_value()) {
             std::cerr << "WavetableBank::Load: failed to read " << page_path << "\n";
             return nullptr;

@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <utility>
 
+#include "app/path_conversion.h"
 #include "app/services/export_writer.h"
 
 namespace fim::app {
@@ -14,8 +15,11 @@ namespace {
 std::filesystem::path UniqueSibling(const std::filesystem::path& destination, const char* label) {
     static std::atomic<std::uint64_t> counter{0};
     const auto id = counter.fetch_add(1, std::memory_order_relaxed);
-    return destination.parent_path() /
-           (destination.filename().string() + "." + label + "-" + std::to_string(id));
+    // Append to the path rather than via .string(): that throws on Windows
+    // when the name has characters outside the ANSI code page.
+    std::filesystem::path name = destination.filename();
+    name += std::string(".") + label + "-" + std::to_string(id);
+    return destination.parent_path() / name;
 }
 
 }  // namespace
@@ -97,8 +101,8 @@ void GenerateServiceBase::Generate() {
 
     QThreadPool::globalInstance()->start(
         [this, task = std::move(task), in_file, cache_dir, user_export_dir, samples_per_frame]() {
-            const std::filesystem::path input_path(in_file.toStdString());
-            const std::filesystem::path cache_path(cache_dir.toStdString());
+            const std::filesystem::path input_path = PathFromQString(in_file);
+            const std::filesystem::path cache_path = PathFromQString(cache_dir);
             const std::filesystem::path staging_path = UniqueSibling(cache_path, "staging");
 
             bool dsp_ok = false;

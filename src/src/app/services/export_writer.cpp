@@ -6,8 +6,10 @@
 #include <filesystem>
 #include <vector>
 
+#include "app/path_conversion.h"
 #include "dr_wav.h"
 #include "dsp/resample.h"
+#include "dsp/wav_file.h"
 
 namespace fim::app {
 
@@ -20,12 +22,16 @@ constexpr std::uint32_t kSampleRate = 44100;
 
 std::filesystem::path UniqueSibling(const std::filesystem::path& destination, const char* label) {
     const std::string id = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
-    return destination.parent_path() / (destination.filename().string() + "." + label + "-" + id);
+    // Append to the path rather than via .string(): that throws on Windows
+    // when the name has characters outside the ANSI code page.
+    std::filesystem::path name = destination.filename();
+    name += std::string(".") + label + "-" + id;
+    return destination.parent_path() / name;
 }
 
 bool ReadWavMono16(const std::filesystem::path& path, std::vector<float>& out) {
     drwav wav;
-    if (!drwav_init_file(&wav, path.string().c_str(), nullptr)) {
+    if (!fim::dsp::OpenWavForRead(&wav, path)) {
         return false;
     }
     const drwav_uint64 total_frames = wav.totalPCMFrameCount;
@@ -60,7 +66,7 @@ bool WriteWavMono16(const std::filesystem::path& path, const std::vector<float>&
     format.sampleRate = kSampleRate;
     format.bitsPerSample = 16;
     drwav wav;
-    if (!drwav_init_file_write(&wav, path.string().c_str(), &format, nullptr)) {
+    if (!fim::dsp::OpenWavForWrite(&wav, path, format)) {
         return false;
     }
     std::vector<std::int16_t> int_samples(samples.size());
@@ -124,8 +130,8 @@ bool WriteBankToExportDir(const QString& source_dir, const QString& dest_dir,
     if (target_samples_per_cycle <= 0 || target_samples_per_cycle > kSourceCycleSamples) {
         return false;
     }
-    const std::filesystem::path src(source_dir.toStdString());
-    const std::filesystem::path dest(dest_dir.toStdString());
+    const std::filesystem::path src = PathFromQString(source_dir);
+    const std::filesystem::path dest = PathFromQString(dest_dir);
     if (!std::filesystem::exists(src)) {
         return false;
     }

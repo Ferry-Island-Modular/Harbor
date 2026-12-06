@@ -16,6 +16,7 @@
 #include "dsp/post_effects.h"
 #include "dsp/spectral_modifier.h"
 #include "dsp/stft.h"
+#include "dsp/wav_file.h"
 #include "dsp/wav_loader.h"
 
 namespace fim::dsp {
@@ -210,7 +211,7 @@ bool SingleWavGenerator::WritePageToWav(const std::filesystem::path& path,
     format.bitsPerSample = 16;
 
     drwav wav;
-    if (!drwav_init_file_write(&wav, path.string().c_str(), &format, nullptr)) {
+    if (!fim::dsp::OpenWavForWrite(&wav, path, format)) {
         return false;
     }
 

@@ -12,6 +12,7 @@
 #include "dsp/post_effects.h"
 #include "dsp/serum_loader.h"
 #include "dsp/serum_morpher.h"
+#include "dsp/wav_file.h"
 
 namespace fim::dsp {
 
@@ -172,7 +173,7 @@ bool SerumGenerator::WritePageToWav(const std::filesystem::path& path,
     format.bitsPerSample = 16;
 
     drwav wav;
-    if (!drwav_init_file_write(&wav, path.string().c_str(), &format, nullptr)) {
+    if (!fim::dsp::OpenWavForWrite(&wav, path, format)) {
         return false;
     }
 

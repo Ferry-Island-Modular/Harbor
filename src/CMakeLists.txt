@@ -221,6 +221,7 @@ target_include_directories(dr_wav_headers SYSTEM INTERFACE
 qt_add_executable(fim-config-tool
     src/app/main.cpp
     src/app/settings.cpp
+    src/app/path_conversion.cpp
     src/app/services/generate_service_base.cpp
     src/app/services/serum_wav_service.cpp
     src/app/services/three_wav_service.cpp
@@ -228,6 +229,7 @@ qt_add_executable(fim-config-tool
     src/app/services/single_wav_service.cpp
     src/dsp/window.cpp
     src/dsp/wav_loader.cpp
+    src/dsp/wav_file.cpp
     src/dsp/resample.cpp
     src/dsp/real_fft.cpp
     src/dsp/stft.cpp
@@ -376,6 +378,7 @@ if(FIM_BUILD_EVAL_TOOLS)
         src/engine/wavetable_voice.cpp
         src/dsp/window.cpp
         src/dsp/wav_loader.cpp
+        src/dsp/wav_file.cpp
         src/dsp/real_fft.cpp
         src/dsp/stft.cpp
         src/dsp/fft_resampler.cpp

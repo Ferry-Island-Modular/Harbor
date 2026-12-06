@@ -1,7 +1,7 @@
 #pragma once
 
+#include <filesystem>
 #include <optional>
-#include <string>
 #include <vector>
 
 namespace fim::engine {
@@ -11,6 +11,6 @@ namespace fim::engine {
 // whatever bit depths dr_wav supports (8-bit, 16-bit, 24-bit PCM, 32-bit
 // float). Returns std::nullopt if the file cannot be opened, parsed, or
 // fully read.
-std::optional<std::vector<float>> LoadWavMono(const std::string& path);
+std::optional<std::vector<float>> LoadWavMono(const std::filesystem::path& path);
 
 }  // namespace fim::engine
