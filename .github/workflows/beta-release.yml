@@ -77,7 +77,10 @@ jobs:
             qt_arch: clang_64
             qt_version: '6.10.2'
             artifact_name: harbor-beta-macos-internal
-          - os: ubuntu-latest
+          # Pinned, not ubuntu-latest: the AppImage only runs on systems
+          # with at least the build host's glibc, and the smoke test checks
+          # it in an ubuntu:24.04 container.
+          - os: ubuntu-24.04
             qt_host: linux
             qt_arch: linux_gcc_64
             qt_version: '6.8.3'

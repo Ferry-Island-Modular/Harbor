@@ -116,6 +116,13 @@ QMenu {
     }
 }
 
+// Qt's native Windows style paints QMessageBox with the light Task Dialog
+// panels and ignores the palette, so our white label text vanished into a
+// white background. A style sheet background takes over that painting.
+QMessageBox {
+    background-color: $color-dark-bg;
+}
+
 QLabel {
     color: $color-white;
 

@@ -1,7 +1,9 @@
 #include "dsp/serum_loader.h"
 
 #include <cstddef>
+#include <iostream>
 
+#include "dsp/path_utf8.h"
 #include "dsp/wav_loader.h"
 
 namespace fim::dsp {
@@ -22,9 +24,13 @@ std::optional<SerumFrames> SerumLoader::Load(const std::filesystem::path& path) 
         return std::nullopt;
     }
     if (loaded->samples.empty()) {
+        std::cerr << PathToUtf8(path) << " contains no audio\n";
         return std::nullopt;
     }
     if (loaded->samples.size() % kSerumFrameSize != 0) {
+        std::cerr << PathToUtf8(path) << " is not a Serum wavetable: " << loaded->samples.size()
+                  << " samples is not a multiple of the " << kSerumFrameSize
+                  << "-sample frame size\n";
         return std::nullopt;
     }
 

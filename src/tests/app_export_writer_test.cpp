@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -146,4 +148,73 @@ TEST_CASE("PublishStagedBank restores the previous bank when publication fails",
 
     REQUIRE_FALSE(fim::app::PublishStagedBank(missing_staging, destination));
     REQUIRE(ReadMarker(destination / "marker") == "old");
+}
+
+namespace {
+
+// Captures everything written to std::cerr while alive.
+class CerrCapture {
+public:
+    CerrCapture() : previous_(std::cerr.rdbuf(buffer_.rdbuf())) {}
+    ~CerrCapture() { std::cerr.rdbuf(previous_); }
+    std::string Text() const { return buffer_.str(); }
+
+private:
+    std::ostringstream buffer_;
+    std::streambuf* previous_;
+};
+
+}  // namespace
+
+TEST_CASE("WriteBankToExportDir reports the OS reason when it cannot create the destination",
+          "[app][export_writer]") {
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    const std::filesystem::path root(tmp.path().toStdString());
+    WriteFakeBank(root / "src");
+    // A regular file where a directory is needed: creation fails everywhere.
+    WriteMarker(root / "blocked", "x");
+    const std::filesystem::path dest = root / "blocked" / "bank";
+    std::error_code expected;
+    std::filesystem::create_directories(dest, expected);
+    REQUIRE(expected);
+
+    CerrCapture cerr;
+    REQUIRE_FALSE(fim::app::WriteBankToExportDir(QString::fromStdString((root / "src").string()),
+                                                 QString::fromStdString(dest.string()), 2048));
+
+    CHECK(cerr.Text().find(dest.filename().string()) != std::string::npos);
+    CHECK(cerr.Text().find(expected.message()) != std::string::npos);
+}
+
+TEST_CASE("WriteBankToExportDir names the missing page when the source bank is incomplete",
+          "[app][export_writer]") {
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    const std::filesystem::path root(tmp.path().toStdString());
+    WriteFakeBank(root / "src", /*num_pages=*/3);
+
+    CerrCapture cerr;
+    REQUIRE_FALSE(fim::app::WriteBankToExportDir(QString::fromStdString((root / "src").string()),
+                                                 QString::fromStdString((root / "dest").string()),
+                                                 2048));
+
+    CHECK(cerr.Text().find("4.wav") != std::string::npos);
+}
+
+TEST_CASE("WriteBankToExportDir reports why a destination page could not be written",
+          "[app][export_writer]") {
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    const std::filesystem::path root(tmp.path().toStdString());
+    WriteFakeBank(root / "src");
+    // A directory squatting on a page's file name makes that page unwritable.
+    std::filesystem::create_directories(root / "dest" / "1.wav" / "inner");
+
+    CerrCapture cerr;
+    REQUIRE_FALSE(fim::app::WriteBankToExportDir(QString::fromStdString((root / "src").string()),
+                                                 QString::fromStdString((root / "dest").string()),
+                                                 256));
+
+    CHECK(cerr.Text().find("1.wav") != std::string::npos);
 }

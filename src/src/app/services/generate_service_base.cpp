@@ -1,10 +1,13 @@
 #include "app/services/generate_service_base.h"
 
 #include <QThreadPool>
+#include <QtLogging>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <utility>
 
+#include "app/path_conversion.h"
 #include "app/services/export_writer.h"
 
 namespace fim::app {
@@ -14,8 +17,11 @@ namespace {
 std::filesystem::path UniqueSibling(const std::filesystem::path& destination, const char* label) {
     static std::atomic<std::uint64_t> counter{0};
     const auto id = counter.fetch_add(1, std::memory_order_relaxed);
-    return destination.parent_path() /
-           (destination.filename().string() + "." + label + "-" + std::to_string(id));
+    // Append to the path rather than via .string(): that throws on Windows
+    // when the name has characters outside the ANSI code page.
+    std::filesystem::path name = destination.filename();
+    name += std::string(".") + label + "-" + std::to_string(id);
+    return destination.parent_path() / name;
 }
 
 }  // namespace
@@ -76,17 +82,20 @@ void GenerateServiceBase::Generate() {
     const QString user_export_dir = output_directory_;
     const int samples_per_frame = samples_per_frame_;
     GenerationTask task;
+    QString prepare_error;
     try {
         task = CreateGenerationTask();
+    } catch (const std::exception& e) {
+        prepare_error = QString::fromUtf8(e.what());
     } catch (...) {
-        generating_.store(false, std::memory_order_release);
-        emit generationFailed("Unable to prepare wavetable generation");
-        return;
+        prepare_error = "unknown error";
     }
-
-    if (!task || cache_dir.isEmpty()) {
+    if (prepare_error.isEmpty() && (!task || cache_dir.isEmpty())) {
+        prepare_error = "no generator or preview cache configured";
+    }
+    if (!prepare_error.isEmpty()) {
         generating_.store(false, std::memory_order_release);
-        emit generationFailed("Unable to prepare wavetable generation");
+        ReportFailure(QString("Unable to prepare wavetable generation: %1").arg(prepare_error));
         return;
     }
 
@@ -97,13 +106,14 @@ void GenerateServiceBase::Generate() {
 
     QThreadPool::globalInstance()->start(
         [this, task = std::move(task), in_file, cache_dir, user_export_dir, samples_per_frame]() {
-            const std::filesystem::path input_path(in_file.toStdString());
-            const std::filesystem::path cache_path(cache_dir.toStdString());
+            const std::filesystem::path input_path = PathFromQString(in_file);
+            const std::filesystem::path cache_path = PathFromQString(cache_dir);
             const std::filesystem::path staging_path = UniqueSibling(cache_path, "staging");
 
             bool dsp_ok = false;
             bool publish_ok = false;
             bool export_ok = true;
+            QString exception_text;
 
             try {
                 std::error_code cleanup_ec;
@@ -126,23 +136,31 @@ void GenerateServiceBase::Generate() {
                 if (!publish_ok) {
                     std::filesystem::remove_all(staging_path, cleanup_ec);
                 }
+            } catch (const std::exception& e) {
+                exception_text = QString::fromUtf8(e.what());
             } catch (...) {
+                exception_text = "unknown error";
+            }
+            if (!exception_text.isEmpty()) {
                 std::error_code cleanup_ec;
                 std::filesystem::remove_all(staging_path, cleanup_ec);
                 dsp_ok = false;
             }
 
             if (dsp_ok && publish_ok && export_ok) {
+                qInfo("Generated wavetable bank from %s", qPrintable(in_file));
                 emit generationFinished();
             } else if (!dsp_ok) {
-                emit generationFailed(
-                    QString("Failed to generate wavetable bank from %1").arg(in_file));
+                QString error = QString("Failed to generate wavetable bank from %1").arg(in_file);
+                if (!exception_text.isEmpty()) {
+                    error += ": " + exception_text;
+                }
+                ReportFailure(error);
             } else if (!publish_ok) {
-                emit generationFailed(
-                    QString("Generated bank, but failed to publish preview cache at %1")
-                        .arg(cache_dir));
+                ReportFailure(QString("Generated bank, but failed to publish preview cache at %1")
+                                  .arg(cache_dir));
             } else {
-                emit generationFailed(
+                ReportFailure(
                     QString("Generated bank, but failed to write to %1").arg(user_export_dir));
             }
 
@@ -156,6 +174,11 @@ void GenerateServiceBase::Generate() {
                 worker_finished_.notify_all();
             }
         });
+}
+
+void GenerateServiceBase::ReportFailure(const QString& error) {
+    qWarning("Generation failed: %s", qPrintable(error));
+    emit generationFailed(error);
 }
 
 }  // namespace fim::app

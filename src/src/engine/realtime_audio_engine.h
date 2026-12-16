@@ -4,6 +4,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
 
@@ -51,7 +52,7 @@ public:
     // Loads a wavetable bank from a directory of 1.wav..8.wav files. Returns
     // false on any I/O or format error. Safe to call while playing — the new
     // bank atomically replaces the old one without dropouts.
-    bool LoadBank(const std::string& bank_directory);
+    bool LoadBank(const std::filesystem::path& bank_directory);
 
     // Opens the audio device and begins playback. Returns false if no bank
     // is loaded or the device cannot be opened.

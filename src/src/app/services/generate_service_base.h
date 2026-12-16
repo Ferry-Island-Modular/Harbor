@@ -86,6 +86,9 @@ protected:
     virtual GenerationTask CreateGenerationTask() const = 0;
 
 private:
+    // Logs the failure, then emits generationFailed. Callable from any thread.
+    void ReportFailure(const QString& error);
+
     QString input_file_;
     QString output_directory_;
     QString preview_cache_directory_;

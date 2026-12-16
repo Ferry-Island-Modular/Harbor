@@ -46,7 +46,10 @@ jobs:
           # Qt 6.8's macOS package references Apple's removed AGL framework.
           # Qt 6.10 supports macOS 26; keep the established 6.8 package on
           # Linux and Windows until a broader upgrade is useful.
-          - os: ubuntu-latest
+          # Pinned, not ubuntu-latest: the AppImage only runs on systems
+          # with at least the build host's glibc, and the smoke test checks
+          # it in an ubuntu:24.04 container.
+          - os: ubuntu-24.04
             qt_host: linux
             qt_arch: linux_gcc_64
             qt_version: '6.8.3'

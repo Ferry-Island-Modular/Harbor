@@ -4,10 +4,15 @@
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <iostream>
+#include <system_error>
 #include <vector>
 
+#include "app/path_conversion.h"
 #include "dr_wav.h"
+#include "dsp/path_utf8.h"
 #include "dsp/resample.h"
+#include "dsp/wav_file.h"
 
 namespace fim::app {
 
@@ -20,12 +25,16 @@ constexpr std::uint32_t kSampleRate = 44100;
 
 std::filesystem::path UniqueSibling(const std::filesystem::path& destination, const char* label) {
     const std::string id = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
-    return destination.parent_path() / (destination.filename().string() + "." + label + "-" + id);
+    // Append to the path rather than via .string(): that throws on Windows
+    // when the name has characters outside the ANSI code page.
+    std::filesystem::path name = destination.filename();
+    name += std::string(".") + label + "-" + id;
+    return destination.parent_path() / name;
 }
 
 bool ReadWavMono16(const std::filesystem::path& path, std::vector<float>& out) {
     drwav wav;
-    if (!drwav_init_file(&wav, path.string().c_str(), nullptr)) {
+    if (!fim::dsp::OpenWavForRead(&wav, path)) {
         return false;
     }
     const drwav_uint64 total_frames = wav.totalPCMFrameCount;
@@ -34,6 +43,8 @@ bool ReadWavMono16(const std::filesystem::path& path, std::vector<float>& out) {
     const drwav_uint64 read = drwav_read_pcm_frames_f32(&wav, total_frames, interleaved.data());
     drwav_uninit(&wav);
     if (read != total_frames) {
+        std::cerr << "Short read from " << fim::dsp::PathToUtf8(path) << ": " << read << " of "
+                  << total_frames << " frames\n";
         return false;
     }
     if (channels == 1) {
@@ -60,7 +71,7 @@ bool WriteWavMono16(const std::filesystem::path& path, const std::vector<float>&
     format.sampleRate = kSampleRate;
     format.bitsPerSample = 16;
     drwav wav;
-    if (!drwav_init_file_write(&wav, path.string().c_str(), &format, nullptr)) {
+    if (!fim::dsp::OpenWavForWrite(&wav, path, format)) {
         return false;
     }
     std::vector<std::int16_t> int_samples(samples.size());
@@ -71,7 +82,16 @@ bool WriteWavMono16(const std::filesystem::path& path, const std::vector<float>&
     const drwav_uint64 written =
         drwav_write_pcm_frames(&wav, int_samples.size(), int_samples.data());
     drwav_uninit(&wav);
-    return written == int_samples.size();
+    if (written != int_samples.size()) {
+        std::cerr << "Short write to " << fim::dsp::PathToUtf8(path) << ": " << written << " of "
+                  << int_samples.size() << " frames\n";
+        return false;
+    }
+    return true;
+}
+
+void ReportError(const char* action, const std::filesystem::path& path, const std::error_code& ec) {
+    std::cerr << action << " " << fim::dsp::PathToUtf8(path) << ": " << ec.message() << "\n";
 }
 
 }  // namespace
@@ -87,6 +107,7 @@ bool PublishStagedBank(const std::filesystem::path& staging,
     if (!parent.empty()) {
         std::filesystem::create_directories(parent, ec);
         if (ec) {
+            ReportError("Cannot create", parent, ec);
             return false;
         }
     }
@@ -94,18 +115,21 @@ bool PublishStagedBank(const std::filesystem::path& staging,
     const auto backup = UniqueSibling(destination, "backup");
     const bool had_previous = std::filesystem::exists(destination, ec);
     if (ec) {
+        ReportError("Cannot check", destination, ec);
         return false;
     }
 
     if (had_previous) {
         std::filesystem::rename(destination, backup, ec);
         if (ec) {
+            ReportError("Cannot move aside", destination, ec);
             return false;
         }
     }
 
     std::filesystem::rename(staging, destination, ec);
     if (ec) {
+        ReportError("Cannot publish into", destination, ec);
         if (had_previous) {
             std::error_code restore_ec;
             std::filesystem::rename(backup, destination, restore_ec);
@@ -122,16 +146,19 @@ bool PublishStagedBank(const std::filesystem::path& staging,
 bool WriteBankToExportDir(const QString& source_dir, const QString& dest_dir,
                           int target_samples_per_cycle) {
     if (target_samples_per_cycle <= 0 || target_samples_per_cycle > kSourceCycleSamples) {
+        std::cerr << "Unsupported export cycle length " << target_samples_per_cycle << "\n";
         return false;
     }
-    const std::filesystem::path src(source_dir.toStdString());
-    const std::filesystem::path dest(dest_dir.toStdString());
+    const std::filesystem::path src = PathFromQString(source_dir);
+    const std::filesystem::path dest = PathFromQString(dest_dir);
     if (!std::filesystem::exists(src)) {
+        std::cerr << "Preview bank " << fim::dsp::PathToUtf8(src) << " does not exist\n";
         return false;
     }
     std::error_code ec;
     std::filesystem::create_directories(dest, ec);
     if (ec) {
+        ReportError("Cannot create", dest, ec);
         return false;
     }
 
@@ -139,6 +166,7 @@ bool WriteBankToExportDir(const QString& source_dir, const QString& dest_dir,
         const auto src_path = src / (std::to_string(p) + ".wav");
         const auto dest_path = dest / (std::to_string(p) + ".wav");
         if (!std::filesystem::exists(src_path)) {
+            std::cerr << "Preview bank page " << fim::dsp::PathToUtf8(src_path) << " is missing\n";
             return false;
         }
 
@@ -148,6 +176,7 @@ bool WriteBankToExportDir(const QString& source_dir, const QString& dest_dir,
             std::filesystem::copy_file(src_path, dest_path,
                                        std::filesystem::copy_options::overwrite_existing, copy_ec);
             if (copy_ec) {
+                ReportError("Cannot copy to", dest_path, copy_ec);
                 return false;
             }
             continue;
@@ -160,6 +189,8 @@ bool WriteBankToExportDir(const QString& source_dir, const QString& dest_dir,
         }
         const std::size_t expected_source = kCellsPerPage * kSourceCycleSamples;
         if (source_samples.size() != expected_source) {
+            std::cerr << "Preview bank page " << fim::dsp::PathToUtf8(src_path) << " has "
+                      << source_samples.size() << " samples; expected " << expected_source << "\n";
             return false;
         }
 

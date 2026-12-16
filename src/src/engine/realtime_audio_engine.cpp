@@ -36,7 +36,7 @@ RealtimeAudioEngine::~RealtimeAudioEngine() {
     Stop();
 }
 
-bool RealtimeAudioEngine::LoadBank(const std::string& bank_directory) {
+bool RealtimeAudioEngine::LoadBank(const std::filesystem::path& bank_directory) {
     auto bank = WavetableBank::Load(bank_directory);
     if (!bank) {
         return false;

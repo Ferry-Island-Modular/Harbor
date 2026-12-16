@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -27,7 +28,7 @@ public:
     // Loads `<bank_directory>/{1..8}.wav` and returns a fully-populated bank.
     // Returns nullptr if the directory doesn't exist, any page is missing, or
     // any page has an unexpected sample count.
-    static std::unique_ptr<WavetableBank> Load(const std::string& bank_directory);
+    static std::unique_ptr<WavetableBank> Load(const std::filesystem::path& bank_directory);
 
     // Pointer table for fourseas::WavetableOscillator::Init(float**). Stable
     // for the lifetime of this bank instance.

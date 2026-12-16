@@ -3,11 +3,12 @@
 #include <filesystem>
 #include <iostream>
 
+#include "dsp/path_utf8.h"
 #include "engine/wav_loader.h"
 
 namespace fim::engine {
 
-std::unique_ptr<WavetableBank> WavetableBank::Load(const std::string& bank_directory) {
+std::unique_ptr<WavetableBank> WavetableBank::Load(const std::filesystem::path& bank_directory) {
     namespace fs = std::filesystem;
     fs::path dir(bank_directory);
     if (!fs::exists(dir) || !fs::is_directory(dir)) {
@@ -26,14 +27,15 @@ std::unique_ptr<WavetableBank> WavetableBank::Load(const std::string& bank_direc
     for (size_t z = 0; z < kNumWavesZ; ++z) {
         const fs::path page_path = dir / (std::to_string(z + 1) + ".wav");
 
-        auto page_samples = LoadWavMono(page_path.string());
+        auto page_samples = LoadWavMono(page_path);
         if (!page_samples.has_value()) {
-            std::cerr << "WavetableBank::Load: failed to read " << page_path << "\n";
+            std::cerr << "WavetableBank::Load: failed to read " << fim::dsp::PathToUtf8(page_path)
+                      << "\n";
             return nullptr;
         }
         if (page_samples->size() != kSamplesPerPage) {
-            std::cerr << "WavetableBank::Load: " << page_path << " has " << page_samples->size()
-                      << " samples; expected " << kSamplesPerPage << "\n";
+            std::cerr << "WavetableBank::Load: " << fim::dsp::PathToUtf8(page_path) << " has "
+                      << page_samples->size() << " samples; expected " << kSamplesPerPage << "\n";
             return nullptr;
         }
 
